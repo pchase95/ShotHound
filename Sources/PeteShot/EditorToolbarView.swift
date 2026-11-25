@@ -131,6 +131,11 @@ final class EditorToolbarView: NSView {
         statusLabel.cell?.truncatesLastVisibleLine = true
         statusLabel.setContentCompressionResistancePriority(.init(100), for: .horizontal)
         statusLabel.setContentHuggingPriority(.init(1), for: .horizontal)
+        // Keep room for "Saved to ..." / "Copied to clipboard" feedback; the editor's
+        // minimum content width (EditorWindowController.minContentWidth) leaves space.
+        let statusMin = statusLabel.widthAnchor.constraint(greaterThanOrEqualToConstant: 160)
+        statusMin.priority = .init(999)
+        statusMin.isActive = true
 
         let stack = NSStackView(views: [swatchRow, colorWell, saveButton, copyButton, undoButton,
                                         widthControl, statusLabel])

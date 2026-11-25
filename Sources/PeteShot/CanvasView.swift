@@ -171,6 +171,7 @@ final class CanvasView: NSView {
 
     override func rightMouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        commitCurrentStroke()
         guard let menu = menu(for: event) else { return }
         NSMenu.popUpContextMenu(menu, with: event, for: self)
     }
@@ -178,7 +179,18 @@ final class CanvasView: NSView {
     override func rightMouseDragged(with event: NSEvent) {}
     override func rightMouseUp(with event: NSEvent) {}
 
+    /// A context menu's modal tracking swallows the left mouse-up of a stroke in
+    /// progress, so finish that stroke before showing the menu.
+    private func commitCurrentStroke() {
+        guard let stroke = current else { return }
+        strokes.append(stroke)
+        current = nil
+        needsDisplay = true
+        onChange?()
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
+        commitCurrentStroke()
         let menu = NSMenu(title: "PeteShot")
         func add(_ title: String, _ symbol: String, _ action: Selector) {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")

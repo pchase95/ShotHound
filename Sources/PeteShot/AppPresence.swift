@@ -30,8 +30,22 @@ import AppKit
                 // An accessory app that stays active would leave its menus in the
                 // menu bar with nothing to act on; hand focus back to the next app.
                 // Nothing is visible any more, so hiding only gives up activation.
+                // Untracked panels (the About panel) would otherwise be hidden with
+                // the app and resurface unexpectedly on the next activation, with no
+                // menu bar or Dock icon to reach them meanwhile; close them first.
+                for window in NSApp.windows where window.isVisible && !(window is NSColorPanel)
+                    && window.className.contains("About") {
+                    window.orderOut(nil)
+                }
                 if NSApp.isActive {
                     NSApp.hide(nil)
+                    // Hiding was only to give up activation; do not leave the app in
+                    // the hidden state, or later-shown windows inherit it.
+                    DispatchQueue.main.async {
+                        MainActor.assumeIsolated {
+                            if NSApp.isHidden { NSApp.unhideWithoutActivation() }
+                        }
+                    }
                 }
             }
         }

@@ -61,7 +61,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
 
     private static let toolbarHeight: CGFloat = EditorToolbarView.height
     private static let titleBarAllowance: CGFloat = 28
-    private static let minContentWidth: CGFloat = 520
+    private static let minContentWidth: CGFloat = 680
     private static let minCanvasHeight: CGFloat = 120
 
     @discardableResult

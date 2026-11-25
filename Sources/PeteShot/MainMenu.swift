@@ -59,7 +59,12 @@ import AppKit
         editMenu.addItem(nilTargetItem("Redo", #selector(EditorWindowController.redoStroke(_:)), "z",
                                        modifiers: [.command, .shift]))
         editMenu.addItem(.separator())
+        // Cut/Paste/Select All serve text fields such as the color panel's Hex
+        // field; they auto-disable when an editor canvas is first responder.
+        editMenu.addItem(nilTargetItem("Cut", #selector(NSText.cut(_:)), "x"))
         editMenu.addItem(nilTargetItem("Copy", #selector(EditorWindowController.copy(_:)), "c"))
+        editMenu.addItem(nilTargetItem("Paste", #selector(NSText.paste(_:)), "v"))
+        editMenu.addItem(nilTargetItem("Select All", #selector(NSText.selectAll(_:)), "a"))
 
         // Window menu
         let windowMenu = submenu("Window", in: mainMenu)
