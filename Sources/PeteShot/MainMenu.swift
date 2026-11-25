@@ -20,9 +20,11 @@ import AppKit
         settings.target = target
         appMenu.addItem(settings)
         appMenu.addItem(.separator())
+        // No Cmd+Q here: quitting the menu bar agent would disable the global
+        // hotkeys. Quit stays available from the status item menu.
         appMenu.addItem(withTitle: "Quit PeteShot",
                         action: #selector(NSApplication.terminate(_:)),
-                        keyEquivalent: "q")
+                        keyEquivalent: "")
         appItem.submenu = appMenu
         mainMenu.addItem(appItem)
 
@@ -43,8 +45,8 @@ import AppKit
         // Edit menu
         let editItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
         let editMenu = NSMenu(title: "Edit")
-        editMenu.addItem(nilTargetItem("Undo", #selector(EditorWindowController.undo(_:)), "z"))
-        editMenu.addItem(nilTargetItem("Redo", #selector(EditorWindowController.redo(_:)), "z",
+        editMenu.addItem(nilTargetItem("Undo", #selector(EditorWindowController.undoStroke(_:)), "z"))
+        editMenu.addItem(nilTargetItem("Redo", #selector(EditorWindowController.redoStroke(_:)), "z",
                                        modifiers: [.command, .shift]))
         editMenu.addItem(.separator())
         editMenu.addItem(nilTargetItem("Cut", #selector(NSText.cut(_:)), "x"))

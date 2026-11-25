@@ -36,7 +36,11 @@ import ServiceManagement
         } catch {
             NSLog("PeteShot: could not enable launch at login: \(error.localizedDescription)")
         }
-        Preferences.hasConfiguredLoginItem = true
+        // Only mark as configured once it actually worked, so the default-on
+        // registration is retried on the next launch otherwise.
+        if isEnabled {
+            Preferences.hasConfiguredLoginItem = true
+        }
     }
 
     // MARK: - Private
@@ -46,6 +50,14 @@ import ServiceManagement
         if service.status == .enabled { return }
         do {
             try service.register()
+            // register() can succeed yet leave the item waiting for user/MDM
+            // approval, in which case it would never launch. Use the LaunchAgent
+            // fallback so launch at login works regardless.
+            if service.status != .enabled {
+                NSLog("PeteShot: SMAppService status after register is %ld; writing LaunchAgent fallback",
+                      service.status.rawValue)
+                try writeLaunchAgent()
+            }
         } catch let registerError {
             do {
                 try writeLaunchAgent()
@@ -58,7 +70,9 @@ import ServiceManagement
 
     private static func disable() throws {
         let service = SMAppService.mainApp
-        if service.status == .enabled {
+        // Unregister whenever the item is registered in any state (including
+        // .requiresApproval), so a later approval cannot silently re-enable it.
+        if service.status != .notRegistered && service.status != .notFound {
             try? service.unregister()
         }
         let fm = FileManager.default

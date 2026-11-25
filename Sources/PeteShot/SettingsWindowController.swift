@@ -80,7 +80,10 @@ import AppKit
 
         // Shortcuts section
         let shortcutsHeader = sectionHeader("Shortcuts")
-        let takeNames = HotKeyManager.defaultHotKeys.map(\.displayName).joined(separator: "  or  ")
+        let failed = Set(HotKeyManager.shared.failedDisplayNames)
+        let takeNames = HotKeyManager.defaultHotKeys
+            .map { failed.contains($0.displayName) ? "\($0.displayName) (unavailable, in use elsewhere)" : $0.displayName }
+            .joined(separator: "  or  ")
         let takeLabel = NSTextField(labelWithString: "Take screenshot:  " + takeNames)
         let editorLabel = NSTextField(labelWithString:
             "In the editor:  \u{2318}S save   \u{2318}C copy   \u{2318}Z undo   Esc close")

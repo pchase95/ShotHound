@@ -2,14 +2,25 @@ import AppKit
 import CoreGraphics
 
 @MainActor enum ScreenRecordingPermission {
+    private static let requestedKey = "didRequestScreenCapture"
+
     /// Returns true when the capture should go ahead.
     static func ensureAccess() -> Bool {
         if CGPreflightScreenCaptureAccess() { return true }
 
-        // Triggers the one-time system prompt and adds PeteShot to the list.
+        // First attempt: show only the system prompt (it adds PeteShot to the
+        // Screen Recording list). CGRequestScreenCaptureAccess returns at once, so
+        // showing our own alert now would stack two dialogs.
+        let defaults = UserDefaults.standard
+        if !defaults.bool(forKey: requestedKey) {
+            defaults.set(true, forKey: requestedKey)
+            return CGRequestScreenCaptureAccess()
+        }
+
+        // Later attempts: nudge the system again (no-op if already asked) and explain.
         if CGRequestScreenCaptureAccess() { return true }
 
-        NSApp.activate(ignoringOtherApps: true)
+        NSApp.activate()
 
         let alert = NSAlert()
         alert.alertStyle = .warning

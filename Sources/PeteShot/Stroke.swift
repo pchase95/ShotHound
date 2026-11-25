@@ -1,7 +1,8 @@
 import AppKit
 import ImageIO
 
-/// An sRGB color with components in 0...1. Value type so strokes stay Sendable.
+/// An (extended) sRGB color. Components are 0...1 for sRGB colors and may fall
+/// outside that range for wide-gamut (Display P3) colors. Value type so strokes stay Sendable.
 struct RGBAColor: Sendable, Equatable {
     var red: CGFloat
     var green: CGFloat
@@ -15,10 +16,11 @@ struct RGBAColor: Sendable, Equatable {
         self.alpha = alpha
     }
 
-    /// Converts any NSColor to sRGB components. Falls back to `penRed` for colors
-    /// that cannot be converted (for example pattern colors).
+    /// Converts any NSColor to extended-sRGB components, so vivid P3 colors from the
+    /// color panel are not clamped. Falls back to `penRed` for colors that cannot be
+    /// converted (for example pattern colors).
     init(nsColor: NSColor) {
-        if let c = nsColor.usingColorSpace(.sRGB) {
+        if let c = nsColor.usingColorSpace(.extendedSRGB) {
             self.init(red: c.redComponent, green: c.greenComponent, blue: c.blueComponent, alpha: c.alphaComponent)
         } else {
             self = .penRed
@@ -27,12 +29,25 @@ struct RGBAColor: Sendable, Equatable {
 
     static let penRed = RGBAColor(red: 1.0, green: 0.12, blue: 0.10, alpha: 1.0)
 
+    private var isStandardGamut: Bool {
+        [red, green, blue].allSatisfy { $0 >= 0 && $0 <= 1 }
+    }
+
     var cgColor: CGColor {
-        CGColor(srgbRed: red, green: green, blue: blue, alpha: alpha)
+        if !isStandardGamut,
+           let space = CGColorSpace(name: CGColorSpace.extendedSRGB),
+           let color = CGColor(colorSpace: space, components: [red, green, blue, alpha]) {
+            return color
+        }
+        return CGColor(srgbRed: red, green: green, blue: blue, alpha: alpha)
     }
 
     var nsColor: NSColor {
-        NSColor(srgbRed: red, green: green, blue: blue, alpha: alpha)
+        if !isStandardGamut {
+            var comps: [CGFloat] = [red, green, blue, alpha]
+            return NSColor(colorSpace: .extendedSRGB, components: &comps, count: 4)
+        }
+        return NSColor(srgbRed: red, green: green, blue: blue, alpha: alpha)
     }
 }
 

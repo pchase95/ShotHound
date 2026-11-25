@@ -66,6 +66,39 @@ enum ImageExporter {
         return url
     }
 
+    /// A URL in `folder` for a capture taken at `date` that does not exist yet:
+    /// "PeteShot ... .png", then "PeteShot ... (2).png", and so on.
+    static func uniqueURL(in folder: URL, for date: Date) -> URL {
+        let base = (fileName(for: date) as NSString).deletingPathExtension
+        var url = folder.appendingPathComponent(base + ".png")
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = folder.appendingPathComponent("\(base) (\(n)).png")
+            n += 1
+        }
+        return url
+    }
+
+    /// Writes the PNG to exactly `url`, creating its folder if missing.
+    @discardableResult
+    static func save(_ image: CGImage, scale: CGFloat, to url: URL) throws -> URL {
+        let folder = url.deletingLastPathComponent()
+        do {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        } catch {
+            throw ExportError.cannotCreateFolder(folder.path)
+        }
+        guard let data = pngData(from: image, scale: scale) else {
+            throw ExportError.encodingFailed
+        }
+        do {
+            try data.write(to: url, options: .atomic)
+        } catch {
+            throw ExportError.writeFailed(url.path)
+        }
+        return url
+    }
+
     /// Puts PNG and TIFF representations of the image on the general pasteboard.
     @MainActor @discardableResult
     static func copyToPasteboard(_ image: CGImage, scale: CGFloat) -> Bool {

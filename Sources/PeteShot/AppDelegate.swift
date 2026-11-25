@@ -29,6 +29,9 @@ import AppKit
         let failed = HotKeyManager.shared.failedDisplayNames
         if !failed.isEmpty {
             NSLog("PeteShot: could not register hotkey(s): %@", failed.joined(separator: ", "))
+            DispatchQueue.main.async {
+                MainActor.assumeIsolated { Self.showHotKeyFailureAlert(failed) }
+            }
         }
 
         // 5. Launch at login on first run.
@@ -41,6 +44,20 @@ import AppKit
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {
         true
+    }
+
+    private static func showHotKeyFailureAlert(_ failed: [String]) {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.alertStyle = .warning
+        alert.messageText = "Some PeteShot shortcuts are unavailable"
+        alert.informativeText = """
+        macOS refused to register: \(failed.joined(separator: ", ")). Another app is probably \
+        using it. You can still take screenshots with the other shortcut or from the PeteShot \
+        menu bar icon.
+        """
+        alert.addButton(withTitle: "OK")
+        alert.runModal()
     }
 
     // MARK: - Actions

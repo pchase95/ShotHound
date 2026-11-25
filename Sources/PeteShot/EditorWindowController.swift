@@ -21,6 +21,9 @@ private final class EditorWindow: NSWindow {
             case "c": c.copy(nil); return true
             case "z": c.undo(nil); return true
             case "w": performClose(nil); return true
+            // Cmd+Q in a markup window closes just that window; quitting the
+            // menu bar agent would also disable the global hotkeys.
+            case "q": performClose(nil); return true
             default: break
             }
         } else if mods == [.command, .shift], key == "z" {
@@ -54,6 +57,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     private let canvas: CanvasView
     private let toolbar: EditorToolbarView
     private let targetScreen: NSScreen?
+    private var savedURL: URL?
 
     private static let toolbarHeight: CGFloat = EditorToolbarView.height
     private static let titleBarAllowance: CGFloat = 28
@@ -100,7 +104,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         window.contentMinSize = NSSize(width: Self.minContentWidth,
                                        height: Self.minCanvasHeight + Self.toolbarHeight)
         window.tabbingMode = .disallowed
-        window.collectionBehavior.insert(.moveToActiveSpace)
+        window.collectionBehavior.formUnion([.moveToActiveSpace, .fullScreenAuxiliary])
 
         let container = NSView(frame: NSRect(origin: .zero, size: contentSize))
         toolbar.translatesAutoresizingMaskIntoConstraints = false
@@ -166,11 +170,29 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             window.center()
         }
 
-        // Required: PeteShot is an accessory (LSUIElement) app triggered by a global hotkey.
-        NSApp.activate(ignoringOtherApps: true)
+        // PeteShot is an accessory (LSUIElement) app triggered by a global hotkey.
+        // On macOS 14+ activation is cooperative and may be refused right after the
+        // screencapture process gave focus back to the previous app, so verify on
+        // the next run-loop turn and retry.
+        NSApp.activate()
         window.makeKeyAndOrderFront(nil)
         window.orderFrontRegardless()
         window.makeFirstResponder(canvas)
+        DispatchQueue.main.async { [weak self] in
+            MainActor.assumeIsolated { self?.ensureFocused(retriesLeft: 3) }
+        }
+    }
+
+    private func ensureFocused(retriesLeft: Int) {
+        guard let window, window.isVisible else { return }
+        if NSApp.isActive && window.isKeyWindow { return }
+        NSRunningApplication.current.activate(options: [.activateAllWindows])
+        window.makeKeyAndOrderFront(nil)
+        window.makeFirstResponder(canvas)
+        guard retriesLeft > 0 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
+            MainActor.assumeIsolated { self?.ensureFocused(retriesLeft: retriesLeft - 1) }
+        }
     }
 
     // MARK: - Actions (also reached through the responder chain from the main menu)
@@ -182,12 +204,19 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             return
         }
         do {
-            let url = try ImageExporter.save(flattened,
-                                             scale: image.scale,
-                                             capturedAt: image.capturedAt,
-                                             toFolder: Preferences.saveFolder)
-            let folder = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
-            toolbar.showStatus("Saved to " + folder)
+            let folder = Preferences.saveFolder.standardizedFileURL
+            // Re-saving this capture overwrites its own file; a new name never
+            // overwrites a file this window did not write (same-second captures).
+            let target: URL
+            if let previous = savedURL, previous.deletingLastPathComponent().standardizedFileURL == folder {
+                target = previous
+            } else {
+                target = ImageExporter.uniqueURL(in: folder, for: image.capturedAt)
+            }
+            let url = try ImageExporter.save(flattened, scale: image.scale, to: target)
+            savedURL = url
+            let shown = (url.deletingLastPathComponent().path as NSString).abbreviatingWithTildeInPath
+            toolbar.showStatus("Saved to " + shown)
         } catch {
             NSSound.beep()
             toolbar.showStatus("Save failed")
@@ -221,6 +250,12 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     @objc func redo(_ sender: Any?) {
         canvas.redoLast()
     }
+
+    /// Menu-routed variants. NSWindow itself implements `undo:`/`redo:` (forwarding
+    /// to its empty NSUndoManager), so a nil-targeted `undo:` from the main menu
+    /// would be swallowed by the color panel or the window before reaching here.
+    @objc func undoStroke(_ sender: Any?) { undo(sender) }
+    @objc func redoStroke(_ sender: Any?) { redo(sender) }
 
     // MARK: - NSWindowDelegate
 

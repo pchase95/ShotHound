@@ -9,7 +9,13 @@ import AppKit
 
     func beginCapture() {
         guard !isCapturing else { return }
-        guard ScreenRecordingPermission.ensureAccess() else { return }
+        // Set before the permission check: its alert runs modally, and a hotkey
+        // pressed meanwhile must not re-enter and stack a second alert.
+        isCapturing = true
+        guard ScreenRecordingPermission.ensureAccess() else {
+            isCapturing = false
+            return
+        }
 
         let mouse = NSEvent.mouseLocation
         let screen = NSScreen.screens.first(where: { NSMouseInRect(mouse, $0.frame, false) }) ?? NSScreen.main
@@ -18,7 +24,6 @@ import AppKit
         let tmp = FileManager.default.temporaryDirectory
             .appendingPathComponent("PeteShot-\(UUID().uuidString).png")
 
-        isCapturing = true
         Task {
             _ = await Self.runScreencapture(to: tmp)
             self.finish(tmp, fallbackScale)
