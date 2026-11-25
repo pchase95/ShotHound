@@ -49,7 +49,7 @@ build/                 Build output (ignored by git)
 
 ## Troubleshooting
 
-- **Captures show only the wallpaper, or the permission alert keeps coming back.** The app is ad-hoc signed, so every rebuild changes its code identity and macOS may treat the existing Screen Recording grant as stale. Toggle PeteShot off and on in System Settings > Privacy & Security > Screen Recording, or run `tccutil reset ScreenCapture com.peteshot.app` and grant it again. Then quit and relaunch PeteShot.
+- **Captures show only the wallpaper, or the permission alert keeps coming back.** build.sh signs with the local "PeteShot Local Signing" certificate from the login keychain when it exists, which keeps the app's identity stable across rebuilds. Without it the app is ad-hoc signed, every rebuild changes its code identity, and macOS treats the existing Screen Recording grant as stale. Toggle PeteShot off and on in System Settings > Privacy & Security > Screen Recording, or run `tccutil reset ScreenCapture com.peteshot.app` and grant it again. Then quit and relaunch PeteShot.
 - **A shortcut does nothing.** Another app may already own that shortcut. Quit the other app or change its shortcut. The other shortcut (F13 or Cmd+Shift+2) still works, and so does Take Screenshot in the menu bar.
 - **Launch at login.** Manage it in System Settings > General > Login Items. If the fallback LaunchAgent was used, it is at `~/Library/LaunchAgents/com.peteshot.app.plist`.
 

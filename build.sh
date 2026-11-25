@@ -60,8 +60,17 @@ cp Resources/Info.plist "$APP/Contents/Info.plist"
 plutil -lint "$APP/Contents/Info.plist"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
-step "Code signing (ad-hoc)"
-codesign --force --deep -s - --identifier "$BUNDLE_ID" "$APP"
+# A stable local identity keeps the designated requirement the same across
+# rebuilds, so macOS privacy permissions (Screen Recording) survive updates.
+# Falls back to ad-hoc signing if the certificate is not in the keychain.
+SIGN_IDENTITY="${PETESHOT_SIGN_IDENTITY:-PeteShot Local Signing}"
+if security find-identity -p codesigning 2>/dev/null | grep -q "\"$SIGN_IDENTITY\""; then
+    step "Code signing ($SIGN_IDENTITY)"
+    codesign --force --deep -s "$SIGN_IDENTITY" --identifier "$BUNDLE_ID" "$APP"
+else
+    step "Code signing (ad-hoc; '$SIGN_IDENTITY' not found, permissions reset on each rebuild)"
+    codesign --force --deep -s - --identifier "$BUNDLE_ID" "$APP"
+fi
 codesign --verify --verbose "$APP"
 
 if [ "${SKIP_SELFTEST:-0}" = "1" ]; then
