@@ -1,15 +1,19 @@
 import AppKit
 
-/// Installs an invisible main menu. An accessory app never shows it, but its key
-/// equivalents still dispatch through the responder chain while the app is active
-/// (e.g. when NSColorPanel is key and an editor window is only main).
+/// The app's main menu. It is shown in the macOS menu bar whenever a PeteShot
+/// window is focused (see `AppPresence`, which makes the app `.regular` while its
+/// windows are open). Its key equivalents also route through the responder chain
+/// when, for example, the color panel is key and an editor window is only main.
+///
+/// Editor items are nil-targeted, so AppKit enables them only when an editor is
+/// in the responder chain (and `EditorWindowController.validateMenuItem` refines
+/// Undo/Redo).
 @MainActor enum MainMenu {
-    static func install(target: AppDelegate) {
+    static func install(target: AppDelegate?) {
         let mainMenu = NSMenu(title: "MainMenu")
 
-        // App menu
-        let appItem = NSMenuItem(title: "PeteShot", action: nil, keyEquivalent: "")
-        let appMenu = NSMenu(title: "PeteShot")
+        // PeteShot (application) menu
+        let appMenu = submenu("PeteShot", in: mainMenu)
         appMenu.addItem(withTitle: "About PeteShot",
                         action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
                         keyEquivalent: "")
@@ -20,43 +24,62 @@ import AppKit
         settings.target = target
         appMenu.addItem(settings)
         appMenu.addItem(.separator())
-        // No Cmd+Q here: quitting the menu bar agent would disable the global
-        // hotkeys. Quit stays available from the status item menu.
+        appMenu.addItem(withTitle: "Hide PeteShot",
+                        action: #selector(NSApplication.hide(_:)),
+                        keyEquivalent: "h")
+        appMenu.addItem(.separator())
+        // Deliberately no Cmd+Q: quitting the menu bar agent would disable the
+        // global hotkeys. Cmd+Q in an editor closes just that window.
         appMenu.addItem(withTitle: "Quit PeteShot",
                         action: #selector(NSApplication.terminate(_:)),
                         keyEquivalent: "")
-        appItem.submenu = appMenu
-        mainMenu.addItem(appItem)
 
         // File menu
-        let fileItem = NSMenuItem(title: "File", action: nil, keyEquivalent: "")
-        let fileMenu = NSMenu(title: "File")
+        let fileMenu = submenu("File", in: mainMenu)
         let take = NSMenuItem(title: "Take Screenshot",
                               action: #selector(AppDelegate.takeScreenshot(_:)),
                               keyEquivalent: "")
         take.target = target
         fileMenu.addItem(take)
+        let folder = NSMenuItem(title: "Open Screenshots Folder",
+                                action: #selector(AppDelegate.openScreenshotsFolder(_:)),
+                                keyEquivalent: "")
+        folder.target = target
+        fileMenu.addItem(folder)
         fileMenu.addItem(.separator())
         fileMenu.addItem(nilTargetItem("Save", #selector(EditorWindowController.saveDocument(_:)), "s"))
+        fileMenu.addItem(nilTargetItem("Copy Image", #selector(EditorWindowController.copy(_:)), "c",
+                                       modifiers: [.command, .shift]))
+        fileMenu.addItem(.separator())
         fileMenu.addItem(nilTargetItem("Close Window", #selector(NSWindow.performClose(_:)), "w"))
-        fileItem.submenu = fileMenu
-        mainMenu.addItem(fileItem)
 
         // Edit menu
-        let editItem = NSMenuItem(title: "Edit", action: nil, keyEquivalent: "")
-        let editMenu = NSMenu(title: "Edit")
+        let editMenu = submenu("Edit", in: mainMenu)
         editMenu.addItem(nilTargetItem("Undo", #selector(EditorWindowController.undoStroke(_:)), "z"))
         editMenu.addItem(nilTargetItem("Redo", #selector(EditorWindowController.redoStroke(_:)), "z",
                                        modifiers: [.command, .shift]))
         editMenu.addItem(.separator())
-        editMenu.addItem(nilTargetItem("Cut", #selector(NSText.cut(_:)), "x"))
         editMenu.addItem(nilTargetItem("Copy", #selector(EditorWindowController.copy(_:)), "c"))
-        editMenu.addItem(nilTargetItem("Paste", #selector(NSText.paste(_:)), "v"))
-        editMenu.addItem(nilTargetItem("Select All", #selector(NSText.selectAll(_:)), "a"))
-        editItem.submenu = editMenu
-        mainMenu.addItem(editItem)
+
+        // Window menu
+        let windowMenu = submenu("Window", in: mainMenu)
+        windowMenu.addItem(nilTargetItem("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"))
+        windowMenu.addItem(nilTargetItem("Zoom", #selector(NSWindow.performZoom(_:)), ""))
+        windowMenu.addItem(.separator())
+        windowMenu.addItem(withTitle: "Bring All to Front",
+                           action: #selector(NSApplication.arrangeInFront(_:)),
+                           keyEquivalent: "")
 
         NSApp.mainMenu = mainMenu
+        NSApp.windowsMenu = windowMenu
+    }
+
+    private static func submenu(_ title: String, in mainMenu: NSMenu) -> NSMenu {
+        let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+        let menu = NSMenu(title: title)
+        item.submenu = menu
+        mainMenu.addItem(item)
+        return menu
     }
 
     private static func nilTargetItem(_ title: String,

@@ -33,8 +33,13 @@ import AppKit
             window.center()
             hasBeenShown = true
         }
+        AppPresence.windowWillShow(window)
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let window { AppPresence.windowWillClose(window) }
     }
 
     // MARK: - Layout

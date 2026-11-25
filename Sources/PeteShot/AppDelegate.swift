@@ -15,7 +15,7 @@ import AppKit
             return
         }
 
-        // 2. Invisible main menu so key equivalents route through the responder chain.
+        // 2. Main menu: shown in the menu bar while a PeteShot window is focused.
         MainMenu.install(target: self)
 
         // 3. Menu bar status item.
@@ -40,6 +40,15 @@ import AppKit
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
+    }
+
+    /// Clicking the Dock icon (shown while a PeteShot window is open) brings the
+    /// windows forward instead of doing nothing.
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        if !flag, AppPresence.hasOpenWindows {
+            NSApp.arrangeInFront(nil)
+        }
+        return true
     }
 
     func applicationSupportsSecureRestorableState(_ app: NSApplication) -> Bool {

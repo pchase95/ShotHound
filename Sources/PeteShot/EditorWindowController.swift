@@ -48,7 +48,7 @@ private final class EditorWindow: NSWindow {
 
 /// The markup window: toolbar on top, freehand canvas below.
 @MainActor
-final class EditorWindowController: NSWindowController, NSWindowDelegate {
+final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenuItemValidation {
     private static var controllers: [EditorWindowController] = []
 
     static var openCount: Int { controllers.count }
@@ -142,6 +142,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
             self.toolbar.undoEnabled = self.canvas.canUndo
         }
         toolbar.undoEnabled = canvas.canUndo
+        canvas.commandTarget = self
     }
 
     required init?(coder: NSCoder) {
@@ -169,6 +170,10 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         } else {
             window.center()
         }
+
+        // Become a regular app while editors are open so the focused editor owns
+        // the menu bar.
+        AppPresence.windowWillShow(window)
 
         // PeteShot is an accessory (LSUIElement) app triggered by a global hotkey.
         // On macOS 14+ activation is cooperative and may be refused right after the
@@ -257,6 +262,19 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
     @objc func undoStroke(_ sender: Any?) { undo(sender) }
     @objc func redoStroke(_ sender: Any?) { redo(sender) }
 
+    @objc func closeEditorWindow(_ sender: Any?) { window?.performClose(sender) }
+
+    func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
+        switch menuItem.action {
+        case #selector(undoStroke(_:)), #selector(undo(_:)):
+            return canvas.canUndo
+        case #selector(redoStroke(_:)), #selector(redo(_:)):
+            return canvas.canRedo
+        default:
+            return true
+        }
+    }
+
     // MARK: - NSWindowDelegate
 
     func windowWillClose(_ notification: Notification) {
@@ -266,6 +284,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate {
         if NSColorPanel.shared.isVisible, wasDrivingColorPanel || !othersOpen {
             NSColorPanel.shared.orderOut(nil)
         }
+        if let window { AppPresence.windowWillClose(window) }
         // Defer the release so the window is not deallocated while AppKit is
         // still unwinding the event (Escape / Cmd+W) that closed it.
         Task { @MainActor in

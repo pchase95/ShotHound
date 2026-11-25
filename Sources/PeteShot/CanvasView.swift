@@ -25,7 +25,14 @@ final class CanvasView: NSView {
     init(image: CapturedImage) {
         self.image = image
         super.init(frame: NSRect(origin: .zero, size: image.pointSize))
+        // Since the macOS 14 SDK, views do not clip drawing to their bounds by default
+        // and `dirtyRect` may extend past them. Without this the canvas background
+        // fill painted over the toolbar above it, hiding every toolbar control (v1 bug).
+        clipsToBounds = true
     }
+
+    /// Receives the context menu actions (the editor window controller).
+    weak var commandTarget: AnyObject?
 
     required init?(coder: NSCoder) {
         fatalError("init(coder:) is not supported")
@@ -93,7 +100,7 @@ final class CanvasView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         backgroundColor.setFill()
-        dirtyRect.fill()
+        dirtyRect.intersection(bounds).fill()
 
         guard let ctx = NSGraphicsContext.current?.cgContext else { return }
         let rect = imageRect
@@ -122,6 +129,13 @@ final class CanvasView: NSView {
 
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
+        // Control-click is a secondary click: show the context menu, never ink.
+        if event.modifierFlags.contains(.control) {
+            if let menu = menu(for: event) {
+                NSMenu.popUpContextMenu(menu, with: event, for: self)
+            }
+            return
+        }
         // Always a brand-new stroke. Existing ink is never hit-tested or grabbed.
         let p = pixelPoint(fromView: pointInView(for: event))
         current = Stroke(points: [p], color: penColor, lineWidth: penWidthPoints * pixelsPerViewPoint)
@@ -151,6 +165,35 @@ final class CanvasView: NSView {
         current = nil
         needsDisplay = true
         onChange?()
+    }
+
+    // MARK: - Context menu (right-click / control-click; never draws)
+
+    override func rightMouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        guard let menu = menu(for: event) else { return }
+        NSMenu.popUpContextMenu(menu, with: event, for: self)
+    }
+
+    override func rightMouseDragged(with event: NSEvent) {}
+    override func rightMouseUp(with event: NSEvent) {}
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        let menu = NSMenu(title: "PeteShot")
+        func add(_ title: String, _ symbol: String, _ action: Selector) {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = commandTarget
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            menu.addItem(item)
+        }
+        add("Copy Image", "doc.on.doc", #selector(EditorWindowController.copy(_:)))
+        add("Save", "square.and.arrow.down", #selector(EditorWindowController.saveDocument(_:)))
+        menu.addItem(.separator())
+        add("Undo", "arrow.uturn.backward", #selector(EditorWindowController.undoStroke(_:)))
+        add("Redo", "arrow.uturn.forward", #selector(EditorWindowController.redoStroke(_:)))
+        menu.addItem(.separator())
+        add("Close Window", "xmark", #selector(EditorWindowController.closeEditorWindow(_:)))
+        return menu
     }
 
     /// Redraws only the area around the newest segment of the in-progress stroke.
