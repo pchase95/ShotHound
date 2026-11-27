@@ -52,7 +52,7 @@ swiftc -swift-version 6 -O \
 step "Generating app icon"
 rm -rf build/AppIcon.iconset
 swiftc -swift-version 6 -O -sdk "$SDK" Scripts/make_icon.swift -o build/make_icon
-build/make_icon build/AppIcon.iconset Resources/IconSource.png
+build/make_icon build/AppIcon.iconset Resources/Mascot.png
 iconutil -c icns build/AppIcon.iconset -o "$APP/Contents/Resources/AppIcon.icns"
 
 step "Writing Info.plist and PkgInfo"

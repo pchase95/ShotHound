@@ -40,8 +40,10 @@ This renders a synthetic image with strokes through the same flatten and save co
 
 ```
 Sources/ShotHound/      App sources (AppKit, Swift 6)
-Scripts/make_icon.swift  Generates the app icon iconset from Resources/IconSource.png
-Resources/IconSource.png  Banner the icon is cropped from
+Scripts/make_icon.swift  Generates the app icon iconset around Resources/Mascot.png
+Scripts/mascot/        One-time pipeline that cut Mascot.png out of IconSource.png
+Resources/IconSource.png  Stupid Dog Games banner (source of the mascot)
+Resources/Mascot.png   Transparent cutout of the dog's head and bandana
 Resources/Info.plist   Bundle Info.plist (LSUIElement, bundle id com.shothound.app)
 build.sh               Build, icon, sign, self-test
 install.sh             Install to /Applications and launch
@@ -51,6 +53,16 @@ build/                 Build output (ignored by git)
 ## Renamed from PeteShot
 
 ShotHound was called PeteShot. On first launch it copies the save folder and pen width from the old settings. `./install.sh` removes `/Applications/PeteShot.app`, its LaunchAgent and its Screen Recording entry. ShotHound has a new bundle id, so macOS asks for Screen Recording permission once more.
+
+## Regenerating the mascot cutout
+
+Mascot.png is committed, so builds don't need this. To redo it from the banner (needs a Python venv with numpy, pillow and scipy):
+
+```sh
+swiftc -O Scripts/mascot/lift_subject.swift -o /tmp/lift
+cd /tmp && /tmp/lift ~/Desktop/Dev/ShotHound/Resources/IconSource.png 30,175,420,420   # writes all.png
+python ~/Desktop/Dev/ShotHound/Scripts/mascot/cut_mascot.py all.png ~/Desktop/Dev/ShotHound/Resources/Mascot.png
+```
 
 ## Troubleshooting
 

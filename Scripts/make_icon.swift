@@ -1,13 +1,13 @@
 // make_icon.swift
 // Generates the ShotHound app icon as an .iconset directory of PNGs.
-// Usage: make_icon <output.iconset dir> <source.png>
+// Usage: make_icon <output.iconset dir> <mascot.png>
 // Then: iconutil -c icns <output.iconset> -o AppIcon.icns
 //
 // Design (1024-unit master canvas, origin bottom-left):
-//   - rounded-square plate showing a crop of the Stupid Dog Games banner (Resources/IconSource.png)
-//   - everything outside a selection box is dimmed, like a screenshot drag in progress
-//   - the selection box sits around the dog mascot's head with a dashed outline and
-//     white crop-corner brackets
+//   - rounded-square plate with the brand yellow-to-orange gradient
+//   - near-black screenshot crop-corner brackets
+//   - the Stupid Dog Games mascot (head and bandana only, Resources/Mascot.png, a
+//     transparent cutout made by Scripts/mascot/) with a white sticker outline
 
 import AppKit
 import CoreGraphics
@@ -40,12 +40,6 @@ func sRGBSpace() -> CGColorSpace {
 
 // MARK: - Source image
 
-/// Region of the source banner (pixels, top-left origin) shown on the plate. It may extend past
-/// the banner's edges; the missing area is filled with the banner's background color.
-let plateCrop = CGRect(x: -35, y: 75, width: 540, height: 540)
-/// Region of the source banner (pixels, top-left origin) inside the selection box: the dog's head.
-let headCrop = CGRect(x: 50, y: 212, width: 378, height: 266)
-
 func loadSource(_ path: String) -> CGImage {
     let url = URL(fileURLWithPath: path)
     guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
@@ -55,69 +49,45 @@ func loadSource(_ path: String) -> CGImage {
     return image
 }
 
-/// Color of the source's pixel at (2, 2) near the top-left corner, used to fill area outside the banner.
-func backgroundColor(of image: CGImage) -> CGColor {
-    var px = [UInt8](repeating: 0, count: 4)
-    let info = CGImageAlphaInfo.premultipliedLast.rawValue
-    guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
-                              space: sRGBSpace(), bitmapInfo: info) else { return srgb(0.98, 0.97, 0.94) }
-    ctx.draw(image, in: CGRect(x: -2, y: -CGFloat(image.height) + 1 + 2, width: CGFloat(image.width), height: CGFloat(image.height)))
-    return srgb(CGFloat(px[0]) / 255, CGFloat(px[1]) / 255, CGFloat(px[2]) / 255)
+struct Palette {
+    let plateTop: CGColor, plateBottom: CGColor, bracket: CGColor
+}
+
+/// Brand yellow plate (from the Stupid Dog Games banner) with near-black brackets.
+func palette() -> Palette {
+    Palette(plateTop: hex(0xFFC72C), plateBottom: hex(0xF08A00), bracket: hex(0x1A1A1A))
 }
 
 // MARK: - Drawing
 
 /// Draws the icon on a 1024 x 1024 unit canvas (origin bottom-left).
 /// The caller scales the CTM so that 1024 units map to the output pixel size.
-func drawIcon(in ctx: CGContext, source: CGImage, background: CGColor) {
+func drawIcon(in ctx: CGContext, mascot: CGImage) {
+    let colors = palette()
     let plateRect = CGRect(x: 100, y: 100, width: 824, height: 824)
     let plateRadius: CGFloat = 185
     let platePath = CGPath(roundedRect: plateRect, cornerWidth: plateRadius, cornerHeight: plateRadius, transform: nil)
 
-    // Maps a source-pixel rect (top-left origin) onto the canvas.
-    let k = plateRect.width / plateCrop.width
-    func toCanvas(_ r: CGRect) -> CGRect {
-        CGRect(x: plateRect.minX + (r.minX - plateCrop.minX) * k,
-               y: plateRect.maxY - (r.maxY - plateCrop.minY) * k,
-               width: r.width * k, height: r.height * k)
-    }
-
-    // 1. Plate shadow.
+    // 1. Plate with shadow, then gradient.
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 24, color: srgb(0, 0, 0, 0.30))
     ctx.addPath(platePath)
-    ctx.setFillColor(background)
+    ctx.setFillColor(colors.plateBottom)
     ctx.fillPath()
     ctx.restoreGState()
 
-    // 2. Banner crop on the plate.
-    let marquee = toCanvas(headCrop)
     ctx.saveGState()
     ctx.addPath(platePath)
     ctx.clip()
-    ctx.setFillColor(background)
-    ctx.fill(plateRect)
-    ctx.interpolationQuality = .high
-    ctx.draw(source, in: toCanvas(CGRect(x: 0, y: 0, width: source.width, height: source.height)))
-
-    // 3. Dim everything outside the selection.
-    ctx.addPath(platePath)
-    ctx.addRect(marquee)
-    ctx.setFillColor(srgb(0.05, 0.07, 0.15, 0.55))
-    ctx.fillPath(using: .evenOdd)
+    if let gradient = CGGradient(colorsSpace: sRGBSpace(), colors: [colors.plateTop, colors.plateBottom] as CFArray, locations: [0, 1]) {
+        ctx.drawLinearGradient(gradient, start: CGPoint(x: 512, y: plateRect.maxY), end: CGPoint(x: 512, y: plateRect.minY), options: [])
+    }
     ctx.restoreGState()
 
-    // 4. Selection outline.
-    ctx.saveGState()
-    ctx.setStrokeColor(srgb(1, 1, 1, 0.9))
-    ctx.setLineWidth(8)
-    ctx.setLineDash(phase: 0, lengths: [26, 18])
-    ctx.stroke(marquee)
-    ctx.restoreGState()
-
-    // 5. Corner brackets with a soft shadow so they read on light areas too.
-    let arm: CGFloat = 92
-    let (minX, maxX, minY, maxY) = (marquee.minX, marquee.maxX, marquee.minY, marquee.maxY)
+    // 2. Crop-corner brackets framing the mascot.
+    let frame = plateRect.insetBy(dx: 92, dy: 92)
+    let arm: CGFloat = 120
+    let (minX, maxX, minY, maxY) = (frame.minX, frame.maxX, frame.minY, frame.maxY)
     let brackets: [[CGPoint]] = [
         [CGPoint(x: minX, y: maxY - arm), CGPoint(x: minX, y: maxY), CGPoint(x: minX + arm, y: maxY)],
         [CGPoint(x: maxX - arm, y: maxY), CGPoint(x: maxX, y: maxY), CGPoint(x: maxX, y: maxY - arm)],
@@ -125,10 +95,8 @@ func drawIcon(in ctx: CGContext, source: CGImage, background: CGColor) {
         [CGPoint(x: minX + arm, y: minY), CGPoint(x: minX, y: minY), CGPoint(x: minX, y: minY + arm)],
     ]
     ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -4), blur: 10, color: srgb(0, 0, 0, 0.45))
-    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-    ctx.setStrokeColor(srgb(1, 1, 1, 1))
-    ctx.setLineWidth(30)
+    ctx.setStrokeColor(colors.bracket)
+    ctx.setLineWidth(36)
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)
     for bracket in brackets {
@@ -136,10 +104,36 @@ func drawIcon(in ctx: CGContext, source: CGImage, background: CGColor) {
         ctx.addLines(between: bracket)
         ctx.strokePath()
     }
+    ctx.restoreGState()
+
+    // 3. Mascot, fitted inside the brackets.
+    let box = frame.insetBy(dx: 46, dy: 46)
+    let aspect = CGFloat(mascot.width) / CGFloat(mascot.height)
+    var size = CGSize(width: box.width, height: box.width / aspect)
+    if size.height > box.height { size = CGSize(width: box.height * aspect, height: box.height) }
+    let dogRect = CGRect(x: box.midX - size.width / 2, y: box.midY - size.height / 2, width: size.width, height: size.height)
+
+    // Sticker outline: the mascot's silhouette stamped in white around a ring of offsets,
+    // drawn in one transparency layer so a single soft shadow falls under the whole sticker.
+    ctx.saveGState()
+    ctx.setShadow(offset: CGSize(width: 0, height: -10), blur: 22, color: srgb(0, 0, 0, 0.40))
+    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
+    let outline: CGFloat = 16
+    for i in 0..<32 {
+        let t = CGFloat(i) / 32 * 2 * .pi
+        let r = dogRect.offsetBy(dx: cos(t) * outline, dy: sin(t) * outline)
+        ctx.saveGState()
+        ctx.clip(to: r, mask: mascot)
+        ctx.setFillColor(srgb(1, 1, 1))
+        ctx.fill(r)
+        ctx.restoreGState()
+    }
+    ctx.interpolationQuality = .high
+    ctx.draw(mascot, in: dogRect)
     ctx.endTransparencyLayer()
     ctx.restoreGState()
 
-    // 6. Inner highlight on the plate edge.
+    // 4. Inner highlight on the plate edge.
     let insetRect = plateRect.insetBy(dx: 3, dy: 3)
     ctx.addPath(CGPath(roundedRect: insetRect, cornerWidth: plateRadius - 3, cornerHeight: plateRadius - 3, transform: nil))
     ctx.setStrokeColor(srgb(1, 1, 1, 0.12))
@@ -149,7 +143,7 @@ func drawIcon(in ctx: CGContext, source: CGImage, background: CGColor) {
 
 // MARK: - Rendering and output
 
-func renderIcon(pixelSize s: Int, source: CGImage, background: CGColor) -> CGImage {
+func renderIcon(pixelSize s: Int, mascot: CGImage) -> CGImage {
     let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
     guard let ctx = CGContext(
         data: nil,
@@ -168,7 +162,7 @@ func renderIcon(pixelSize s: Int, source: CGImage, background: CGColor) -> CGIma
     ctx.interpolationQuality = .high
     let factor = CGFloat(s) / 1024
     ctx.scaleBy(x: factor, y: factor)
-    drawIcon(in: ctx, source: source, background: background)
+    drawIcon(in: ctx, mascot: mascot)
     guard let image = ctx.makeImage() else { fail("cannot make image at \(s)px") }
     return image
 }
@@ -189,10 +183,9 @@ func writePNG(_ image: CGImage, to url: URL) {
 
 let args = CommandLine.arguments
 guard args.count == 3 else {
-    fail("usage: make_icon <output.iconset dir> <source.png>")
+    fail("usage: make_icon <output.iconset dir> <mascot.png>")
 }
-let source = loadSource(args[2])
-let background = backgroundColor(of: source)
+let mascot = loadSource(args[2])
 let outputDir = URL(fileURLWithPath: args[1], isDirectory: true)
 do {
     try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
@@ -214,7 +207,7 @@ let outputs: [(name: String, size: Int)] = [
 ]
 
 let rendered: [Int: CGImage] = Dictionary(
-    uniqueKeysWithValues: [16, 32, 64, 128, 256, 512, 1024].map { ($0, renderIcon(pixelSize: $0, source: source, background: background)) }
+    uniqueKeysWithValues: [16, 32, 64, 128, 256, 512, 1024].map { ($0, renderIcon(pixelSize: $0, mascot: mascot)) }
 )
 for output in outputs {
     guard let image = rendered[output.size] else { fail("missing render for \(output.size)px") }
