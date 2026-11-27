@@ -86,4 +86,4 @@ Saved screenshots in your save folder are left untouched.
 
 ## License
 
-The code is MIT licensed; see [LICENSE](LICENSE). The Stupid Dog Games banner, mascot and the app icon made from them are not covered by the MIT License and remain all rights reserved.
+The code is MIT licensed; see [LICENSE](LICENSE). The Stupid Dog Games banner, mascot and the app icon made from them are not covered by the MIT License and remain all rights reserved; see [ARTWORK-LICENSE.md](ARTWORK-LICENSE.md).
