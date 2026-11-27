@@ -1,6 +1,6 @@
 import AppKit
 
-/// The app's main menu. It is shown in the macOS menu bar whenever a PeteShot
+/// The app's main menu. It is shown in the macOS menu bar whenever a ShotHound
 /// window is focused (see `AppPresence`, which makes the app `.regular` while its
 /// windows are open). Its key equivalents also route through the responder chain
 /// when, for example, the color panel is key and an editor window is only main.
@@ -12,9 +12,9 @@ import AppKit
     static func install(target: AppDelegate?) {
         let mainMenu = NSMenu(title: "MainMenu")
 
-        // PeteShot (application) menu
-        let appMenu = submenu("PeteShot", in: mainMenu)
-        appMenu.addItem(withTitle: "About PeteShot",
+        // ShotHound (application) menu
+        let appMenu = submenu("ShotHound", in: mainMenu)
+        appMenu.addItem(withTitle: "About ShotHound",
                         action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
                         keyEquivalent: "")
         appMenu.addItem(.separator())
@@ -24,13 +24,13 @@ import AppKit
         settings.target = target
         appMenu.addItem(settings)
         appMenu.addItem(.separator())
-        appMenu.addItem(withTitle: "Hide PeteShot",
+        appMenu.addItem(withTitle: "Hide ShotHound",
                         action: #selector(NSApplication.hide(_:)),
                         keyEquivalent: "h")
         appMenu.addItem(.separator())
         // Deliberately no Cmd+Q: quitting the menu bar agent would disable the
         // global hotkeys. Cmd+Q in an editor closes just that window.
-        appMenu.addItem(withTitle: "Quit PeteShot",
+        appMenu.addItem(withTitle: "Quit ShotHound",
                         action: #selector(NSApplication.terminate(_:)),
                         keyEquivalent: "")
 

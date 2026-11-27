@@ -1,19 +1,19 @@
 import AppKit
 
-/// Debug-only render harness: `PeteShot --render-editor <input.png> <output.png>`.
+/// Debug-only render harness: `ShotHound --render-editor <input.png> <output.png>`.
 ///
 /// Runs a normal NSApplication (needs a window-server session) but skips everything
 /// AppDelegate does: no single-instance guard, no hotkeys, no status item, no login
 /// item. It opens an editor exactly as a real capture would, lets layout settle,
 /// renders the whole window (title bar included) into a PNG and exits.
 ///
-/// Safe to run next to an installed, running PeteShot.
+/// Safe to run next to an installed, running ShotHound.
 @MainActor final class RenderHarnessDelegate: NSObject, NSApplicationDelegate {
     static func runIfRequested() {
         let args = CommandLine.arguments
         guard let i = args.firstIndex(of: "--render-editor") else { return }
         guard args.count > i + 2 else {
-            FileHandle.standardError.write(Data("usage: PeteShot --render-editor <input.png> <output.png>\n".utf8))
+            FileHandle.standardError.write(Data("usage: ShotHound --render-editor <input.png> <output.png>\n".utf8))
             exit(2)
         }
         let input = URL(fileURLWithPath: args[i + 1])
@@ -66,7 +66,7 @@ import AppKit
             print("render-editor: wrote \(output.path) (\(rep.pixelsWide)x\(rep.pixelsHigh))")
             // Optional second opinion from the window server itself (what is really
             // on screen). Needs Screen Recording permission for the calling process.
-            if ProcessInfo.processInfo.environment["PETESHOT_RENDER_SCREENCAPTURE"] == "1" {
+            if ProcessInfo.processInfo.environment["SHOTHOUND_RENDER_SCREENCAPTURE"] == "1" {
                 let scURL = output.deletingPathExtension().appendingPathExtension("screen.png")
                 let p = Process()
                 p.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")

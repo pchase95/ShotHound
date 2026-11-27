@@ -5,17 +5,20 @@ import AppKit
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // 1. Single-instance guard.
-        let bundleID = Bundle.main.bundleIdentifier ?? "com.peteshot.app"
+        let bundleID = Bundle.main.bundleIdentifier ?? "com.shothound.app"
         let myPID = ProcessInfo.processInfo.processIdentifier
         let others = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
             .filter { $0.processIdentifier != myPID }
         if !others.isEmpty {
-            NSLog("PeteShot is already running (pid %d); exiting.", others[0].processIdentifier)
+            NSLog("ShotHound is already running (pid %d); exiting.", others[0].processIdentifier)
             NSApp.terminate(nil)
             return
         }
 
-        // 2. Main menu: shown in the menu bar while a PeteShot window is focused.
+        // 1b. Carry settings over from the app's previous name (PeteShot).
+        Preferences.migrateLegacySettingsIfNeeded()
+
+        // 2. Main menu: shown in the menu bar while a ShotHound window is focused.
         MainMenu.install(target: self)
 
         // 3. Menu bar status item.
@@ -28,7 +31,7 @@ import AppKit
         HotKeyManager.shared.registerDefaults()
         let failed = HotKeyManager.shared.failedDisplayNames
         if !failed.isEmpty {
-            NSLog("PeteShot: could not register hotkey(s): %@", failed.joined(separator: ", "))
+            NSLog("ShotHound: could not register hotkey(s): %@", failed.joined(separator: ", "))
             DispatchQueue.main.async {
                 MainActor.assumeIsolated { Self.showHotKeyFailureAlert(failed) }
             }
@@ -42,7 +45,7 @@ import AppKit
         false
     }
 
-    /// Clicking the Dock icon (shown while a PeteShot window is open) brings the
+    /// Clicking the Dock icon (shown while a ShotHound window is open) brings the
     /// windows forward instead of doing nothing.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         if !flag, AppPresence.hasOpenWindows {
@@ -59,10 +62,10 @@ import AppKit
         NSApp.activate()
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Some PeteShot shortcuts are unavailable"
+        alert.messageText = "Some ShotHound shortcuts are unavailable"
         alert.informativeText = """
         macOS refused to register: \(failed.joined(separator: ", ")). Another app is probably \
-        using it. You can still take screenshots with the other shortcut or from the PeteShot \
+        using it. You can still take screenshots with the other shortcut or from the ShotHound \
         menu bar icon.
         """
         alert.addButton(withTitle: "OK")

@@ -4,7 +4,7 @@ import ServiceManagement
 /// Launch-at-login management. Prefers `SMAppService.mainApp`; falls back to a
 /// per-user LaunchAgent plist if registration fails (e.g. ad-hoc signing quirks).
 @MainActor enum LoginItem {
-    private static let agentLabel = "com.peteshot.app"
+    private static let agentLabel = "com.shothound.app"
 
     private static var launchAgentURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -34,7 +34,7 @@ import ServiceManagement
         do {
             try setEnabled(true)
         } catch {
-            NSLog("PeteShot: could not enable launch at login: \(error.localizedDescription)")
+            NSLog("ShotHound: could not enable launch at login: \(error.localizedDescription)")
         }
         // Only mark as configured once it actually worked, so the default-on
         // registration is retried on the next launch otherwise.
@@ -54,7 +54,7 @@ import ServiceManagement
             // approval, in which case it would never launch. Use the LaunchAgent
             // fallback so launch at login works regardless.
             if service.status != .enabled {
-                NSLog("PeteShot: SMAppService status after register is %ld; writing LaunchAgent fallback",
+                NSLog("ShotHound: SMAppService status after register is %ld; writing LaunchAgent fallback",
                       service.status.rawValue)
                 try writeLaunchAgent()
             }
@@ -104,7 +104,7 @@ private enum LoginItemError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .couldNotDisable:
-            return "PeteShot could not be removed from your login items."
+            return "ShotHound could not be removed from your login items."
         }
     }
 }

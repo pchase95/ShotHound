@@ -8,7 +8,7 @@ import CoreGraphics
     static func ensureAccess() -> Bool {
         if CGPreflightScreenCaptureAccess() { return true }
 
-        // First attempt: show only the system prompt (it adds PeteShot to the
+        // First attempt: show only the system prompt (it adds ShotHound to the
         // Screen Recording list). CGRequestScreenCaptureAccess returns at once, so
         // showing our own alert now would stack two dialogs.
         let defaults = UserDefaults.standard
@@ -24,11 +24,11 @@ import CoreGraphics
 
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "PeteShot needs Screen Recording permission"
+        alert.messageText = "ShotHound needs Screen Recording permission"
         alert.informativeText = """
-        To capture your screen, enable PeteShot in System Settings > Privacy & Security > Screen Recording, then quit and reopen PeteShot.
+        To capture your screen, enable ShotHound in System Settings > Privacy & Security > Screen Recording, then quit and reopen ShotHound.
 
-        After rebuilding or reinstalling PeteShot, you may need to toggle the permission off and on again.
+        After rebuilding or reinstalling ShotHound, you may need to toggle the permission off and on again.
         """
         alert.addButton(withTitle: "Open System Settings")
         alert.addButton(withTitle: "Try Anyway")

@@ -8,7 +8,11 @@ enum Preferences {
         static let saveFolderPath = "saveFolderPath"
         static let penWidth = "penWidth"
         static let hasConfiguredLoginItem = "hasConfiguredLoginItem"
+        static let didMigrateLegacySettings = "didMigrateLegacySettings"
     }
+
+    /// Defaults domain of the app's previous name (PeteShot).
+    private static let legacyDomain = "com.peteshot.app"
 
     private static let defaultPenWidth: CGFloat = 4
     private static let penWidthRange: ClosedRange<CGFloat> = 1...30
@@ -56,6 +60,20 @@ enum Preferences {
     static var hasConfiguredLoginItem: Bool {
         get { defaults.bool(forKey: Key.hasConfiguredLoginItem) }
         set { defaults.set(newValue, forKey: Key.hasConfiguredLoginItem) }
+    }
+
+    /// One-time copy of the save folder and pen width from the PeteShot settings, so the
+    /// rename keeps the user's choices. Login item and permission state are not copied:
+    /// ShotHound is a new app to macOS and registers and asks for those itself.
+    static func migrateLegacySettingsIfNeeded() {
+        guard !defaults.bool(forKey: Key.didMigrateLegacySettings) else { return }
+        defer { defaults.set(true, forKey: Key.didMigrateLegacySettings) }
+        guard let legacy = defaults.persistentDomain(forName: legacyDomain) else { return }
+        for key in [Key.saveFolderPath, Key.penWidth] where defaults.object(forKey: key) == nil {
+            if let value = legacy[key] {
+                defaults.set(value, forKey: key)
+            }
+        }
     }
 
     private static func clampPenWidth(_ value: CGFloat) -> CGFloat {

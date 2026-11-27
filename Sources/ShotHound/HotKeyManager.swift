@@ -54,7 +54,7 @@ struct HotKeyDefinition: Sendable {
         }, 1, &spec, nil, &handlerRef)
 
         guard status == noErr else {
-            NSLog("PeteShot: InstallEventHandler failed (%d)", Int(status))
+            NSLog("ShotHound: InstallEventHandler failed (%d)", Int(status))
             handlerRef = nil
             failedDisplayNames = Self.defaultHotKeys.map(\.displayName)
             return

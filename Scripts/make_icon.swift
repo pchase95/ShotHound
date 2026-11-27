@@ -1,12 +1,13 @@
 // make_icon.swift
-// Generates the PeteShot app icon as an .iconset directory of PNGs.
-// Usage: make_icon <output.iconset dir>
+// Generates the ShotHound app icon as an .iconset directory of PNGs.
+// Usage: make_icon <output.iconset dir> <source.png>
 // Then: iconutil -c icns <output.iconset> -o AppIcon.icns
 //
 // Design (1024-unit master canvas, origin bottom-left):
-//   - dark navy rounded-square plate with a soft drop shadow
-//   - translucent selection marquee with a dashed outline and white crop-corner brackets
-//   - a red hand-drawn three-stroke arrow on top
+//   - rounded-square plate showing a crop of the Stupid Dog Games banner (Resources/IconSource.png)
+//   - everything outside a selection box is dimmed, like a screenshot drag in progress
+//   - the selection box sits around the dog mascot's head with a dashed outline and
+//     white crop-corner brackets
 
 import AppKit
 import CoreGraphics
@@ -37,79 +38,97 @@ func sRGBSpace() -> CGColorSpace {
     return space
 }
 
+// MARK: - Source image
+
+/// Region of the source banner (pixels, top-left origin) shown on the plate. It may extend past
+/// the banner's edges; the missing area is filled with the banner's background color.
+let plateCrop = CGRect(x: -35, y: 75, width: 540, height: 540)
+/// Region of the source banner (pixels, top-left origin) inside the selection box: the dog's head.
+let headCrop = CGRect(x: 50, y: 212, width: 378, height: 266)
+
+func loadSource(_ path: String) -> CGImage {
+    let url = URL(fileURLWithPath: path)
+    guard let src = CGImageSourceCreateWithURL(url as CFURL, nil),
+          let image = CGImageSourceCreateImageAtIndex(src, 0, nil) else {
+        fail("cannot read source image \(path)")
+    }
+    return image
+}
+
+/// Color of the source's pixel at (2, 2) near the top-left corner, used to fill area outside the banner.
+func backgroundColor(of image: CGImage) -> CGColor {
+    var px = [UInt8](repeating: 0, count: 4)
+    let info = CGImageAlphaInfo.premultipliedLast.rawValue
+    guard let ctx = CGContext(data: &px, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4,
+                              space: sRGBSpace(), bitmapInfo: info) else { return srgb(0.98, 0.97, 0.94) }
+    ctx.draw(image, in: CGRect(x: -2, y: -CGFloat(image.height) + 1 + 2, width: CGFloat(image.width), height: CGFloat(image.height)))
+    return srgb(CGFloat(px[0]) / 255, CGFloat(px[1]) / 255, CGFloat(px[2]) / 255)
+}
+
 // MARK: - Drawing
 
 /// Draws the icon on a 1024 x 1024 unit canvas (origin bottom-left).
 /// The caller scales the CTM so that 1024 units map to the output pixel size.
-func drawIcon(in ctx: CGContext) {
+func drawIcon(in ctx: CGContext, source: CGImage, background: CGColor) {
     let plateRect = CGRect(x: 100, y: 100, width: 824, height: 824)
     let plateRadius: CGFloat = 185
     let platePath = CGPath(roundedRect: plateRect, cornerWidth: plateRadius, cornerHeight: plateRadius, transform: nil)
 
-    // 1. Plate: shadow pass.
+    // Maps a source-pixel rect (top-left origin) onto the canvas.
+    let k = plateRect.width / plateCrop.width
+    func toCanvas(_ r: CGRect) -> CGRect {
+        CGRect(x: plateRect.minX + (r.minX - plateCrop.minX) * k,
+               y: plateRect.maxY - (r.maxY - plateCrop.minY) * k,
+               width: r.width * k, height: r.height * k)
+    }
+
+    // 1. Plate shadow.
     ctx.saveGState()
     ctx.setShadow(offset: CGSize(width: 0, height: -12), blur: 24, color: srgb(0, 0, 0, 0.30))
     ctx.addPath(platePath)
-    ctx.setFillColor(hex(0x131A36))
+    ctx.setFillColor(background)
     ctx.fillPath()
     ctx.restoreGState()
 
-    // 1b. Plate: vertical gradient fill (top #34478A -> bottom #131A36).
+    // 2. Banner crop on the plate.
+    let marquee = toCanvas(headCrop)
     ctx.saveGState()
     ctx.addPath(platePath)
     ctx.clip()
-    let gradientColors = [hex(0x34478A), hex(0x131A36)] as CFArray
-    if let gradient = CGGradient(colorsSpace: sRGBSpace(), colors: gradientColors, locations: [0, 1]) {
-        ctx.drawLinearGradient(
-            gradient,
-            start: CGPoint(x: 512, y: plateRect.maxY),
-            end: CGPoint(x: 512, y: plateRect.minY),
-            options: []
-        )
-    } else {
-        ctx.setFillColor(hex(0x1E2A58))
-        ctx.fill(plateRect)
-    }
+    ctx.setFillColor(background)
+    ctx.fill(plateRect)
+    ctx.interpolationQuality = .high
+    ctx.draw(source, in: toCanvas(CGRect(x: 0, y: 0, width: source.width, height: source.height)))
+
+    // 3. Dim everything outside the selection.
+    ctx.addPath(platePath)
+    ctx.addRect(marquee)
+    ctx.setFillColor(srgb(0.05, 0.07, 0.15, 0.55))
+    ctx.fillPath(using: .evenOdd)
     ctx.restoreGState()
 
-    // 1c. Inner highlight.
-    let insetRect = plateRect.insetBy(dx: 3, dy: 3)
-    let insetPath = CGPath(roundedRect: insetRect, cornerWidth: plateRadius - 3, cornerHeight: plateRadius - 3, transform: nil)
+    // 4. Selection outline.
     ctx.saveGState()
-    ctx.addPath(insetPath)
-    ctx.setStrokeColor(srgb(1, 1, 1, 0.10))
-    ctx.setLineWidth(6)
-    ctx.strokePath()
-    ctx.restoreGState()
-
-    // 2. Selection marquee.
-    let marquee = CGRect(x: 262, y: 292, width: 500, height: 400)
-    ctx.saveGState()
-    ctx.setFillColor(srgb(1, 1, 1, 0.07))
-    ctx.fill(marquee)
-    ctx.setStrokeColor(srgb(1, 1, 1, 0.45))
-    ctx.setLineWidth(10)
-    ctx.setLineCap(.butt)
-    ctx.setLineDash(phase: 0, lengths: [28, 22])
+    ctx.setStrokeColor(srgb(1, 1, 1, 0.9))
+    ctx.setLineWidth(8)
+    ctx.setLineDash(phase: 0, lengths: [26, 18])
     ctx.stroke(marquee)
     ctx.restoreGState()
 
-    // 2b. Corner brackets.
-    let arm: CGFloat = 96
+    // 5. Corner brackets with a soft shadow so they read on light areas too.
+    let arm: CGFloat = 92
     let (minX, maxX, minY, maxY) = (marquee.minX, marquee.maxX, marquee.minY, marquee.maxY)
     let brackets: [[CGPoint]] = [
-        // top-left
         [CGPoint(x: minX, y: maxY - arm), CGPoint(x: minX, y: maxY), CGPoint(x: minX + arm, y: maxY)],
-        // top-right
         [CGPoint(x: maxX - arm, y: maxY), CGPoint(x: maxX, y: maxY), CGPoint(x: maxX, y: maxY - arm)],
-        // bottom-right
         [CGPoint(x: maxX, y: minY + arm), CGPoint(x: maxX, y: minY), CGPoint(x: maxX - arm, y: minY)],
-        // bottom-left
         [CGPoint(x: minX + arm, y: minY), CGPoint(x: minX, y: minY), CGPoint(x: minX, y: minY + arm)],
     ]
     ctx.saveGState()
+    ctx.setShadow(offset: CGSize(width: 0, height: -4), blur: 10, color: srgb(0, 0, 0, 0.45))
+    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
     ctx.setStrokeColor(srgb(1, 1, 1, 1))
-    ctx.setLineWidth(34)
+    ctx.setLineWidth(30)
     ctx.setLineCap(.round)
     ctx.setLineJoin(.round)
     for bracket in brackets {
@@ -117,42 +136,20 @@ func drawIcon(in ctx: CGContext) {
         ctx.addLines(between: bracket)
         ctx.strokePath()
     }
-    ctx.restoreGState()
-
-    // 3. Red pen arrow: three separate strokes drawn in one transparency layer so the
-    // shadow is cast once by the combined shape (no shadow from one stroke on another).
-    ctx.saveGState()
-    ctx.setShadow(offset: CGSize(width: 0, height: -6), blur: 14, color: srgb(0, 0, 0, 0.35))
-    ctx.beginTransparencyLayer(auxiliaryInfo: nil)
-    ctx.setStrokeColor(hex(0xFF3B30))
-    ctx.setLineWidth(46)
-    ctx.setLineCap(.round)
-    ctx.setLineJoin(.round)
-
-    let tip = CGPoint(x: 706, y: 640)
-    // Shaft: a slightly wobbly diagonal.
-    ctx.beginPath()
-    ctx.move(to: CGPoint(x: 318, y: 366))
-    ctx.addCurve(to: tip, control1: CGPoint(x: 430, y: 372), control2: CGPoint(x: 540, y: 548))
-    ctx.strokePath()
-    // Head stroke A.
-    ctx.beginPath()
-    ctx.move(to: tip)
-    ctx.addLine(to: CGPoint(x: 578, y: 652))
-    ctx.strokePath()
-    // Head stroke B.
-    ctx.beginPath()
-    ctx.move(to: tip)
-    ctx.addLine(to: CGPoint(x: 690, y: 512))
-    ctx.strokePath()
-
     ctx.endTransparencyLayer()
     ctx.restoreGState()
+
+    // 6. Inner highlight on the plate edge.
+    let insetRect = plateRect.insetBy(dx: 3, dy: 3)
+    ctx.addPath(CGPath(roundedRect: insetRect, cornerWidth: plateRadius - 3, cornerHeight: plateRadius - 3, transform: nil))
+    ctx.setStrokeColor(srgb(1, 1, 1, 0.12))
+    ctx.setLineWidth(6)
+    ctx.strokePath()
 }
 
 // MARK: - Rendering and output
 
-func renderIcon(pixelSize s: Int) -> CGImage {
+func renderIcon(pixelSize s: Int, source: CGImage, background: CGColor) -> CGImage {
     let bitmapInfo = CGImageAlphaInfo.premultipliedLast.rawValue
     guard let ctx = CGContext(
         data: nil,
@@ -171,7 +168,7 @@ func renderIcon(pixelSize s: Int) -> CGImage {
     ctx.interpolationQuality = .high
     let factor = CGFloat(s) / 1024
     ctx.scaleBy(x: factor, y: factor)
-    drawIcon(in: ctx)
+    drawIcon(in: ctx, source: source, background: background)
     guard let image = ctx.makeImage() else { fail("cannot make image at \(s)px") }
     return image
 }
@@ -191,9 +188,11 @@ func writePNG(_ image: CGImage, to url: URL) {
 // MARK: - Main
 
 let args = CommandLine.arguments
-guard args.count == 2 else {
-    fail("usage: make_icon <output.iconset dir>")
+guard args.count == 3 else {
+    fail("usage: make_icon <output.iconset dir> <source.png>")
 }
+let source = loadSource(args[2])
+let background = backgroundColor(of: source)
 let outputDir = URL(fileURLWithPath: args[1], isDirectory: true)
 do {
     try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
@@ -215,7 +214,7 @@ let outputs: [(name: String, size: Int)] = [
 ]
 
 let rendered: [Int: CGImage] = Dictionary(
-    uniqueKeysWithValues: [16, 32, 64, 128, 256, 512, 1024].map { ($0, renderIcon(pixelSize: $0)) }
+    uniqueKeysWithValues: [16, 32, 64, 128, 256, 512, 1024].map { ($0, renderIcon(pixelSize: $0, source: source, background: background)) }
 )
 for output in outputs {
     guard let image = rendered[output.size] else { fail("missing render for \(output.size)px") }

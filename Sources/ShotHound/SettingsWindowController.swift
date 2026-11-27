@@ -15,7 +15,7 @@ import AppKit
             backing: .buffered,
             defer: false
         )
-        window.title = "PeteShot Settings"
+        window.title = "ShotHound Settings"
         window.isReleasedWhenClosed = false
         super.init(window: window)
         window.delegate = self
@@ -78,7 +78,7 @@ import AppKit
         buttonRow.spacing = 8
 
         // Launch at login
-        let checkbox = NSButton(checkboxWithTitle: "Launch PeteShot at login",
+        let checkbox = NSButton(checkboxWithTitle: "Launch ShotHound at login",
                                 target: self,
                                 action: #selector(toggleLaunchAtLogin(_:)))
         loginCheckbox = checkbox
@@ -160,7 +160,7 @@ import AppKit
         panel.canCreateDirectories = true
         panel.allowsMultipleSelection = false
         panel.prompt = "Choose"
-        panel.message = "Choose the folder where PeteShot saves screenshots."
+        panel.message = "Choose the folder where ShotHound saves screenshots."
         let current = Preferences.saveFolder
         var isDir: ObjCBool = false
         if FileManager.default.fileExists(atPath: current.path, isDirectory: &isDir), isDir.boolValue {

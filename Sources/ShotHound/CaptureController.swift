@@ -22,7 +22,7 @@ import AppKit
         let fallbackScale = max(1, screen?.backingScaleFactor ?? 2)
 
         let tmp = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PeteShot-\(UUID().uuidString).png")
+            .appendingPathComponent("ShotHound-\(UUID().uuidString).png")
 
         Task {
             _ = await Self.runScreencapture(to: tmp)
@@ -64,7 +64,7 @@ import AppKit
                 try process.run()
             } catch {
                 process.terminationHandler = nil
-                NSLog("PeteShot: failed to launch screencapture: %@", error.localizedDescription)
+                NSLog("ShotHound: failed to launch screencapture: %@", error.localizedDescription)
                 cont.resume(returning: false)
             }
         }

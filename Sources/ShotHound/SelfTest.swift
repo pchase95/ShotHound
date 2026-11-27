@@ -2,13 +2,13 @@ import AppKit
 import ImageIO
 
 /// Headless check of the flatten + save path used by the editor. No window server,
-/// pasteboard, or permissions required. Run with `PeteShot --selftest`.
+/// pasteboard, or permissions required. Run with `ShotHound --selftest`.
 enum SelfTest {
     private struct Failure: Error { let reason: String }
 
     @MainActor static func run() -> Int32 {
         let dir = FileManager.default.temporaryDirectory
-            .appendingPathComponent("PeteShotSelfTest-\(UUID().uuidString)")
+            .appendingPathComponent("ShotHoundSelfTest-\(UUID().uuidString)")
         let result: Result<URL, Failure>
         do {
             result = .success(try check(in: dir))
@@ -75,7 +75,7 @@ enum SelfTest {
 
         // 5. Filename pattern.
         let name = url.lastPathComponent
-        let pattern = #"^PeteShot \d{4}-\d{2}-\d{2} at \d{2}\.\d{2}\.\d{2}\.png$"#
+        let pattern = #"^ShotHound \d{4}-\d{2}-\d{2} at \d{2}\.\d{2}\.\d{2}\.png$"#
         guard name.range(of: pattern, options: .regularExpression) != nil else {
             throw Failure(reason: "unexpected filename \"\(name)\"")
         }

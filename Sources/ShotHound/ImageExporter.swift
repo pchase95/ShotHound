@@ -36,13 +36,13 @@ enum ImageExporter {
         return data as Data
     }
 
-    /// "PeteShot 2026-11-25 at 16.42.07.png"
+    /// "ShotHound 2026-11-25 at 16.42.07.png"
     static func fileName(for date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.timeZone = TimeZone.current
         formatter.dateFormat = "yyyy-MM-dd 'at' HH.mm.ss"
-        return "PeteShot \(formatter.string(from: date)).png"
+        return "ShotHound \(formatter.string(from: date)).png"
     }
 
     /// Writes the PNG into `folder` (created if missing). Saving the same capture again
@@ -67,7 +67,7 @@ enum ImageExporter {
     }
 
     /// A URL in `folder` for a capture taken at `date` that does not exist yet:
-    /// "PeteShot ... .png", then "PeteShot ... (2).png", and so on.
+    /// "ShotHound ... .png", then "ShotHound ... (2).png", and so on.
     static func uniqueURL(in folder: URL, for date: Date) -> URL {
         let base = (fileName(for: date) as NSString).deletingPathExtension
         var url = folder.appendingPathComponent(base + ".png")

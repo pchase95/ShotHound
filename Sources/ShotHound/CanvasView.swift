@@ -191,7 +191,7 @@ final class CanvasView: NSView {
 
     override func menu(for event: NSEvent) -> NSMenu? {
         commitCurrentStroke()
-        let menu = NSMenu(title: "PeteShot")
+        let menu = NSMenu(title: "ShotHound")
         func add(_ title: String, _ symbol: String, _ action: Selector) {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = commandTarget

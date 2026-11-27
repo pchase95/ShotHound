@@ -99,7 +99,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
                                   styleMask: [.titled, .closable, .miniaturizable, .resizable],
                                   backing: .buffered,
                                   defer: false)
-        window.title = "PeteShot"
+        window.title = "ShotHound"
         window.isReleasedWhenClosed = false
         window.contentMinSize = NSSize(width: Self.minContentWidth,
                                        height: Self.minCanvasHeight + Self.toolbarHeight)
@@ -175,7 +175,7 @@ final class EditorWindowController: NSWindowController, NSWindowDelegate, NSMenu
         // the menu bar.
         AppPresence.windowWillShow(window)
 
-        // PeteShot is an accessory (LSUIElement) app triggered by a global hotkey.
+        // ShotHound is an accessory (LSUIElement) app triggered by a global hotkey.
         // On macOS 14+ activation is cooperative and may be refused right after the
         // screencapture process gave focus back to the previous app, so verify on
         // the next run-loop turn and retry.

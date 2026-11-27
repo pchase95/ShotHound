@@ -10,20 +10,20 @@ import AppKit
         super.init()
 
         if let button = statusItem.button {
-            if let image = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "PeteShot") {
+            if let image = NSImage(systemSymbolName: "camera.viewfinder", accessibilityDescription: "ShotHound") {
                 image.isTemplate = true
                 button.image = image
             } else {
-                button.title = "PS"
+                button.title = "SH"
             }
-            button.toolTip = "PeteShot"
+            button.toolTip = "ShotHound"
         }
 
         statusItem.menu = buildMenu(target: target)
     }
 
     private func buildMenu(target: AppDelegate) -> NSMenu {
-        let menu = NSMenu(title: "PeteShot")
+        let menu = NSMenu(title: "ShotHound")
 
         let take = NSMenuItem(title: "Take Screenshot",
                               action: #selector(AppDelegate.takeScreenshot(_:)),
@@ -47,7 +47,7 @@ import AppKit
 
         menu.addItem(.separator())
 
-        let quit = NSMenuItem(title: "Quit PeteShot",
+        let quit = NSMenuItem(title: "Quit ShotHound",
                               action: #selector(NSApplication.terminate(_:)),
                               keyEquivalent: "q")
         quit.keyEquivalentModifierMask = [.command]

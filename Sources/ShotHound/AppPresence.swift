@@ -1,13 +1,13 @@
 import AppKit
 
-/// PeteShot is a menu bar agent (LSUIElement, `.accessory`). While any of its own
+/// ShotHound is a menu bar agent (LSUIElement, `.accessory`). While any of its own
 /// windows (markup editors, Settings) is open it becomes a regular app so that,
-/// when focused, it owns the macOS menu bar (PeteShot / File / Edit / Window) and
+/// when focused, it owns the macOS menu bar (ShotHound / File / Edit / Window) and
 /// shows a Dock icon. When the last such window closes it goes back to `.accessory`.
 @MainActor enum AppPresence {
     private static var openWindows = Set<ObjectIdentifier>()
 
-    /// Call right before showing a PeteShot window.
+    /// Call right before showing a ShotHound window.
     static func windowWillShow(_ window: NSWindow) {
         openWindows.insert(ObjectIdentifier(window))
         if NSApp.isHidden {
